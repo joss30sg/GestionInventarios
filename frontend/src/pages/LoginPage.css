@@ -166,9 +166,6 @@
     transform: translateY(0);
   }
 }
-  margin-bottom: var(--spacing-md);
-  font-size: 0.9rem;
-}
 
 .form-group {
   margin-bottom: var(--spacing-md);

@@ -109,7 +109,7 @@ Write-Host "4️⃣  Probando autenticación..." -ForegroundColor Yellow
 
 $loginData = @{
     username = "admin"
-    password = "***REMOVED***"
+    password = $(if ($env:ADMIN_PASSWORD) { $env:ADMIN_PASSWORD } else { Read-Host "Contraseña de admin (Seed:AdminPassword o la del log)" })
 } | ConvertTo-Json
 
 $token = $null
@@ -188,8 +188,8 @@ Write-Host "📋 Próximas acciones:" -ForegroundColor Yellow
 Write-Host "  1. Abre http://localhost:3000 para usar la aplicación"
 Write-Host "  2. Abre http://localhost:5000/index.html para ver Swagger"
 Write-Host "  3. Prueba las siguientes cuentas:" 
-Write-Host "     - Usuario: admin / ***REMOVED*** (rol Admin)"
-Write-Host "     - Usuario: empleado / empleado123 (rol User)"
+Write-Host "     - Usuario: admin / contraseña de Seed:AdminPassword o la generada en el log (rol Admin)"
+Write-Host "     - Usuario: empleado / contraseña de Seed:EmployeePassword o la generada en el log (rol User)"
 Write-Host ""
 Write-Host "🎯 Funcionalidades para probar:" -ForegroundColor Yellow
 Write-Host ""

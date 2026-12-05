@@ -1,4 +1,4 @@
-using AutoMapper;
+using InventoryManagementAPI.Infrastructure.Mapping;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using InventoryManagementAPI.Application.DTOs.Product;
@@ -11,18 +11,15 @@ namespace InventoryManagementAPI.Infrastructure.Services;
 public class ProductService : IProductService
 {
     private readonly ApplicationDbContext _context;
-    private readonly IMapper _mapper;
     private readonly ILogger<ProductService> _logger;
     private readonly IInventoryNotificationService _notificationService;
 
     public ProductService(
         ApplicationDbContext context,
-        IMapper mapper,
         ILogger<ProductService> logger,
         IInventoryNotificationService notificationService)
     {
         _context = context;
-        _mapper = mapper;
         _logger = logger;
         _notificationService = notificationService;
     }
@@ -35,7 +32,7 @@ public class ProductService : IProductService
             .AsNoTracking()
             .ToListAsync();
 
-        return _mapper.Map<List<ProductResponse>>(products);
+        return products.ToResponse();
     }
 
     public async Task<ProductResponse?> GetProductByIdAsync(int id)
@@ -44,12 +41,12 @@ public class ProductService : IProductService
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == id && p.IsActive);
 
-        return product == null ? null : _mapper.Map<ProductResponse>(product);
+        return product == null ? null : product.ToResponse();
     }
 
     public async Task<ProductResponse> CreateProductAsync(CreateProductRequest request)
     {
-        var product = _mapper.Map<Product>(request);
+        var product = request.ToEntity();
         product.CreatedAt = DateTime.UtcNow;
 
         _context.Products.Add(product);
@@ -59,7 +56,7 @@ public class ProductService : IProductService
 
         await _notificationService.CheckAndNotifyLowStockAsync(product.Id, product.Quantity);
 
-        return _mapper.Map<ProductResponse>(product);
+        return product.ToResponse();
     }
 
     public async Task<ProductResponse?> UpdateProductAsync(int id, UpdateProductRequest request)
@@ -82,7 +79,7 @@ public class ProductService : IProductService
 
         await _notificationService.CheckAndNotifyLowStockAsync(product.Id, product.Quantity);
 
-        return _mapper.Map<ProductResponse>(product);
+        return product.ToResponse();
     }
 
     public async Task<bool> DeleteProductAsync(int id)

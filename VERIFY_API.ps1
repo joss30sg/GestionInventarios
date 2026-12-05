@@ -124,6 +124,6 @@ Write-Host "   http://localhost:5000/" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "4. Credenciales de prueba:" -ForegroundColor Yellow
 Write-Host "   Usuario: admin" -ForegroundColor Gray
-Write-Host "   Contraseña: ***REMOVED***" -ForegroundColor Gray
+Write-Host "   Contraseña: la de Seed:AdminPassword o la generada en el log" -ForegroundColor Gray
 Write-Host ""
 Write-Host "✅ API lista para consumo desde frontend" -ForegroundColor Green

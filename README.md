@@ -35,7 +35,7 @@ dotnet run --configuration Debug
 cd frontend
 npm run dev
 ```
-✅ Espera: `VITE v5.4.21 ready in XXX ms`  
+✅ Espera: `VITE v7.x ready in XXX ms`  
 🔗 Frontend disponible en: **http://localhost:3000**
 
 ### 3️⃣ **Acceder a la Aplicación**
@@ -44,16 +44,30 @@ Abre tu navegador en: **http://localhost:3000**
 
 ---
 
-## 🔐 Credenciales de Demostración
+## 🔐 Credenciales
 
-**Solo para pruebas en desarrollo.**
+El repositorio **no guarda contraseñas ni claves**. Al arrancar, el backend crea los usuarios `admin` y `empleado`:
+
+- Si defines `Seed__AdminPassword` y `Seed__EmployeePassword`, usa esas contraseñas.
+- Si no, genera contraseñas aleatorias y las muestra **una vez** en el log del backend (`[SEEDING] ... Contraseña generada`).
+
+Para fijar tus propias contraseñas en desarrollo, usa *user-secrets* (se guardan fuera del repositorio):
+
+```bash
+cd backend/InventoryManagementAPI.Api
+dotnet user-secrets set "Seed:AdminPassword" "<tu-contraseña-admin>"
+dotnet user-secrets set "Seed:EmployeePassword" "<tu-contraseña-empleado>"
+dotnet user-secrets set "JwtSettings:SecretKey" "<clave-de-al-menos-32-caracteres>"
+```
+
+Si no defines `JwtSettings:SecretKey`, se genera una clave temporal en cada arranque (los tokens dejan de valer al reiniciar).
 
 ### Administrador
 
 | Campo | Valor |
 |-------|-------|
 | **Usuario** | `admin` |
-| **Contraseña** | `***REMOVED***` |
+| **Contraseña** | La que definas en `Seed:AdminPassword` (o la generada en el log) |
 | **Rol** | Administrador |
 | **Acceso** | Completo al sistema |
 
@@ -70,7 +84,7 @@ Abre tu navegador en: **http://localhost:3000**
 | Campo | Valor |
 |-------|-------|
 | **Usuario** | `empleado` |
-| **Contraseña** | `Empleado123!` |
+| **Contraseña** | La que definas en `Seed:EmployeePassword` (o la generada en el log) |
 | **Rol** | Empleado |
 | **Acceso** | Limitado |
 
@@ -171,7 +185,17 @@ backend/InventoryManagementAPI.Api/appsettings.json
 ### Requisitos
 - **Docker Desktop** ([Descargar](https://www.docker.com/products/docker-desktop/))
 
-### 1. Levantar todos los servicios
+### 1. Crear tu archivo `.env`
+
+Copia `.env.example` como `.env` en la raíz y escribe tus propios valores (el `.env` está en `.gitignore`):
+
+```bash
+cp .env.example .env
+```
+
+`MSSQL_SA_PASSWORD` es obligatoria; las demás son opcionales.
+
+### 2. Levantar todos los servicios
 
 ```bash
 docker-compose up --build
@@ -184,11 +208,11 @@ Esto levanta 3 contenedores:
 | **Backend (.NET)** | 5000 | http://localhost:5000 |
 | **Frontend (React)** | 3000 | http://localhost:3000 |
 
-### 2. Acceder a la aplicación
+### 3. Acceder a la aplicación
 
 Abre tu navegador en: **http://localhost:3000**
 
-### 3. Detener los servicios
+### 4. Detener los servicios
 
 ```bash
 docker-compose down

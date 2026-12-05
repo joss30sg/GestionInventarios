@@ -448,7 +448,7 @@ const response = await fetch('https://localhost:7066/api/auth/login', {
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
     username: 'admin',
-    password: '***REMOVED***'
+    password: '<tu-contraseña-admin>'
   })
 });
 

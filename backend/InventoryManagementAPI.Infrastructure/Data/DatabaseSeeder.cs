@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using InventoryManagementAPI.Domain.Entities;
 using InventoryManagementAPI.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,11 @@ public static class DatabaseSeeder
     /// Siembra datos iniciales en la base de datos.
     /// Crea los usuarios: admin y empleado
     /// </summary>
-    public static async Task SeedAsync(ApplicationDbContext context, ILogger logger)
+    public static async Task SeedAsync(
+        ApplicationDbContext context,
+        ILogger logger,
+        string? adminPassword = null,
+        string? employeePassword = null)
     {
         try
         {
@@ -30,6 +35,11 @@ public static class DatabaseSeeder
 
             logger.LogInformation("[SEEDING] Creando usuarios del sistema...");
 
+            // Las contraseñas vienen de configuración (Seed__AdminPassword, Seed__EmployeePassword).
+            // Si no se definen, se generan aleatorias y se muestran una vez en el log.
+            var adminPass = ResolvePassword(adminPassword, "admin", "Seed__AdminPassword", logger);
+            var employeePass = ResolvePassword(employeePassword, "empleado", "Seed__EmployeePassword", logger);
+
             // Crear usuarios
             var users = new List<User>
             {
@@ -38,7 +48,7 @@ public static class DatabaseSeeder
                 {
                     Username = "admin",
                     Email = "admin@inventory.local",
-                    PasswordHash = PasswordHasher.Hash("***REMOVED***"),
+                    PasswordHash = PasswordHasher.Hash(adminPass),
                     Role = UserRole.Admin,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
@@ -48,7 +58,7 @@ public static class DatabaseSeeder
                 {
                     Username = "empleado",
                     Email = "empleado@inventory.local",
-                    PasswordHash = PasswordHasher.Hash("Empleado123!"),
+                    PasswordHash = PasswordHasher.Hash(employeePass),
                     Role = UserRole.Employee,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
@@ -91,5 +101,18 @@ public static class DatabaseSeeder
             logger.LogError(ex, "[ERROR] Seeding fallido: {Message}", ex.Message);
             throw;
         }
+    }
+
+    private static string ResolvePassword(string? configured, string username, string settingName, ILogger logger)
+    {
+        if (!string.IsNullOrWhiteSpace(configured))
+            return configured;
+
+        // Cumple la política de contraseñas: mayúscula, minúscula, número y carácter especial
+        var generated = "Aa1!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+        logger.LogWarning(
+            "[SEEDING] {Setting} no está definido. Contraseña generada para '{User}': {Password}",
+            settingName, username, generated);
+        return generated;
     }
 }

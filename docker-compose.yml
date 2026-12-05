@@ -1,15 +1,17 @@
+# Las contraseñas no se guardan en el repositorio: se leen del archivo .env
+# (créalo a partir de .env.example con tus propios valores).
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       - ACCEPT_EULA=Y
-      - MSSQL_SA_PASSWORD=***REMOVED***
+      - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD:?Define MSSQL_SA_PASSWORD en el archivo .env}
     ports:
       - "1433:1433"
     volumes:
       - sqlserver-data:/var/opt/mssql
     healthcheck:
-      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "***REMOVED***" -C -Q "SELECT 1" || exit 1
+      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -C -Q "SELECT 1" || exit 1
       interval: 10s
       timeout: 5s
       retries: 10
@@ -23,7 +25,10 @@ services:
       - "5000:5000"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=InventoryManagementDB;User Id=sa;Password=***REMOVED***;TrustServerCertificate=True;
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=InventoryManagementDB;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;
+      - JwtSettings__SecretKey=${JWT_SECRET_KEY:-}
+      - Seed__AdminPassword=${SEED_ADMIN_PASSWORD:-}
+      - Seed__EmployeePassword=${SEED_EMPLOYEE_PASSWORD:-}
     depends_on:
       sqlserver:
         condition: service_healthy

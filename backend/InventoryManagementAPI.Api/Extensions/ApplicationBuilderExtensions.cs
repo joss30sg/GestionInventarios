@@ -78,7 +78,11 @@ public static class ApplicationBuilderExtensions
             await dbContext.Database.MigrateAsync();
             Log.Information("[OK] Migraciones completadas");
 
-            await DatabaseSeeder.SeedAsync(dbContext, logger);
+            await DatabaseSeeder.SeedAsync(
+                dbContext,
+                logger,
+                app.Configuration["Seed:AdminPassword"],
+                app.Configuration["Seed:EmployeePassword"]);
         }
         catch (Exception ex)
         {
