@@ -2,6 +2,16 @@
 
 Sistema integral de gestión de inventarios con autenticación basada en roles, construido con **.NET 8** y **React 18**.
 
+## 🌐 Demo en Vivo
+
+| | Enlace |
+|---|---|
+| **Aplicación (frontend)** | https://inventarios-web.onrender.com/login |
+| **API (Swagger)** | https://inventarios-api-a4pa.onrender.com |
+
+> ⏱️ Está en el plan gratuito de Render: la primera carga puede tardar unos 50 segundos.
+> 🔑 Las credenciales de la demo son privadas: para probar con tu propio usuario, ejecuta el proyecto en tu máquina con los pasos de abajo.
+
 ---
 
 ## ⚡ Inicio Rápido (3 pasos)
