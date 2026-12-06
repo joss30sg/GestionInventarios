@@ -17,6 +17,9 @@ services:
         value: InMemory
       - key: Swagger__Enabled
         value: "true"
+      # GET /api/auth/demo-token entrega un JWT de Empleado (solo consulta) para probar desde Swagger
+      - key: Demo__EnableDemoToken
+        value: "true"
       - key: JwtSettings__SecretKey
         generateValue: true
       - key: Seed__AdminPassword

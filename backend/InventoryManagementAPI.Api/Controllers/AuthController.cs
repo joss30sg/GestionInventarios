@@ -275,12 +275,13 @@ public class AuthController : ControllerBase
         Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions(null));
 
     /// <summary>
-    /// Genera un JWT Token de demostración para testing (solo en entorno Development)
+    /// Genera un JWT de demostración para probar la API desde Swagger sin credenciales
     /// </summary>
     /// <remarks>
-    /// Este endpoint está diseñado solo para testing en Swagger y solo existe en desarrollo:
-    /// en cualquier otro entorno responde 404, porque entrega un token de Admin sin credenciales.
-    /// Genera un token válido con ID de usuario demo para que puedas probar los endpoints protegidos.
+    /// - En desarrollo entrega un token de Admin.
+    /// - En la demo pública (Demo__EnableDemoToken=true) entrega un token de Empleado: sirve para consultar,
+    ///   pero crear, editar o ajustar stock sigue exigiendo iniciar sesión como administrador.
+    /// - En cualquier otro caso responde 404.
     /// 
     /// Instrucciones:
     /// 1. Ejecuta este endpoint (GET /api/auth/demo-token)
@@ -288,37 +289,43 @@ public class AuthController : ControllerBase
     /// 3. Haz clic en el botón "Authorize" (arriba a la derecha)
     /// 4. Pega el token en el campo (sin comillas)
     /// 5. Haz clic en "Authorize"
-    /// 6. Ahora puedes probar todos los endpoints protegidos (/api/orders/*)
+    /// 6. Ahora puedes probar los endpoints protegidos que permite el rol del token
     /// </remarks>
     /// <returns>JWT Token válido para testing</returns>
     /// <response code="200">Token de demostración generado exitosamente.</response>
-    /// <response code="404">Fuera del entorno de desarrollo.</response>
+    /// <response code="404">El token de demostración no está habilitado en este entorno.</response>
     [HttpGet("demo-token")]
-    public IActionResult GetDemoToken([FromServices] IWebHostEnvironment environment)
+    public IActionResult GetDemoToken(
+        [FromServices] IWebHostEnvironment environment,
+        [FromServices] IConfiguration configuration)
     {
-        if (!environment.IsDevelopment())
+        var isDevelopment = environment.IsDevelopment();
+        if (!isDevelopment && !configuration.GetValue<bool>("Demo:EnableDemoToken"))
         {
             return NotFound();
         }
 
         try
         {
-            // Generar token de demostración para usuario ID 1 con rol Admin
+            // Fuera de desarrollo el token es de Empleado: un visitante puede consultar pero no modificar datos
+            var role = isDevelopment ? "Admin" : "Employee";
             var demoToken = _jwtTokenService.GenerateToken(
-                userId: 1,
-                username: "demo_user",
-                role: "Admin"
+                userId: isDevelopment ? 1 : 2,
+                username: isDevelopment ? "demo_user" : "evaluador",
+                role: role
             );
+            var minutes = configuration.GetValue("JwtSettings:ExpirationMinutes", 15);
 
-            _logger.LogInformation("[DEMO] Token de demostración generado para testing en Swagger");
+            _logger.LogInformation("[DEMO] Token de demostración generado (rol {Role})", role);
 
             return Ok(new 
             { 
                 success = true,
                 token = demoToken,
-                expiresIn = 3600,
+                role,
+                expiresIn = minutes * 60,
                 instructions = "Copia el token anterior e introdúcelo en el botón Authorize (arriba a la derecha)",
-                message = "Token de demostración válido por 60 minutos."
+                message = $"Token de demostración con rol {role}, válido por {minutes} minutos."
             });
         }
         catch (Exception ex)

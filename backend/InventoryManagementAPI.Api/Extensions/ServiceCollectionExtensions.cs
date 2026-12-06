@@ -37,7 +37,8 @@ public static class ServiceCollectionExtensions
         if (string.Equals(provider, "InMemory", StringComparison.OrdinalIgnoreCase))
         {
             Log.Warning("[DB] Usando base de datos en memoria: los datos se pierden al reiniciar");
-            services.AddDbContext<ApplicationDbContext>(options => options.UseInMemoryDatabase("InventoryManagementDB"));
+            var databaseName = configuration["Database:Name"] ?? "InventoryManagementDB";
+            services.AddDbContext<ApplicationDbContext>(options => options.UseInMemoryDatabase(databaseName));
             return services;
         }
 

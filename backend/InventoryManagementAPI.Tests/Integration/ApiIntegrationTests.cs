@@ -22,6 +22,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("Database:Provider", "InMemory");
+        // Cada fábrica usa su propia base en memoria: las clases de prueba corren en paralelo
+        builder.UseSetting("Database:Name", $"pruebas-{Guid.NewGuid()}");
         builder.UseSetting("JwtSettings:SecretKey", new string('k', 64));
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:EmployeePassword", EmployeePassword);
