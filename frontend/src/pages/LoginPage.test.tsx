@@ -5,7 +5,6 @@ import { LoginPage } from './LoginPage';
 
 const mockNavigate = vi.fn();
 const mockLogin = vi.fn();
-const mockLoginAsGuest = vi.fn();
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
@@ -14,7 +13,6 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     login: mockLogin,
-    loginAsGuest: mockLoginAsGuest,
   }),
 }));
 
@@ -28,28 +26,6 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Usuario')).toBeInTheDocument();
     expect(screen.getByLabelText('Contraseña')).toBeInTheDocument();
     expect(screen.getByText('Iniciar sesión')).toBeInTheDocument();
-  });
-
-  it('el botón de invitado entra sin contraseña y lleva al inventario', async () => {
-    mockLoginAsGuest.mockResolvedValue(undefined);
-    const user = userEvent.setup();
-    render(<LoginPage />);
-
-    await user.click(screen.getByRole('button', { name: /Entrar como invitado/ }));
-
-    expect(mockLoginAsGuest).toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith('/inventory');
-  });
-
-  it('muestra un error si el acceso de invitado no está disponible', async () => {
-    mockLoginAsGuest.mockImplementation(() => Promise.reject(new Error('El acceso de invitado no está disponible en este entorno')));
-    const user = userEvent.setup();
-    render(<LoginPage />);
-
-    await user.click(screen.getByRole('button', { name: /Entrar como invitado/ }));
-
-    expect(await screen.findByText(/no está disponible/)).toBeInTheDocument();
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('renders app title', () => {

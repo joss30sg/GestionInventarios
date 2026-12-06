@@ -5,9 +5,7 @@ import './LoginPage.css';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { login, loginAsGuest } = useAuth();
-  // Botón de invitado: en desarrollo y en la demo pública (VITE_ENABLE_GUEST=true)
-  const guestEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_GUEST === 'true';
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     username: '',
     password: '',
@@ -37,19 +35,6 @@ export function LoginPage() {
       navigate('/inventory');
     } catch (err: any) {
       setError(err.message || 'Error al iniciar sesión. Verifica tus credenciales.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleGuestLogin = async () => {
-    setError('');
-    setLoading(true);
-    try {
-      await loginAsGuest();
-      navigate('/inventory');
-    } catch (err: any) {
-      setError(err.message || 'No se pudo entrar como invitado.');
     } finally {
       setLoading(false);
     }
@@ -110,15 +95,6 @@ export function LoginPage() {
           >
             {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}
           </button>
-
-          {guestEnabled && (
-            <>
-              <button type="button" className="btn-demo" onClick={handleGuestLogin} disabled={loading}>
-                👀 Entrar como invitado (demo)
-              </button>
-              <p className="guest-hint">Sin contraseña: puedes recorrer el inventario, los productos y el historial; para modificar datos se necesita un administrador.</p>
-            </>
-          )}
         </form>
       </div>
     </div>

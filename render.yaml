@@ -53,8 +53,5 @@ services:
         value: "22"
       # El frontend llama a su propio dominio; las rutas de arriba reenvían /api al backend
       # (inventarios-api-a4pa: Render agregó el sufijo al nombre del servicio)
-      # Botón "Entrar como invitado" en el login (usa el token de demostración de solo consulta)
-      - key: VITE_ENABLE_GUEST
-        value: "true"
       - key: VITE_API_URL
         value: https://inventarios-web.onrender.com

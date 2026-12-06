@@ -12,9 +12,6 @@ Sistema integral de gestión de inventarios con autenticación basada en roles, 
 > ⏱️ Está en el plan gratuito de Render: la primera carga puede tardar unos 50 segundos.
 > 🔑 Las credenciales de la demo son privadas: para probar con tu propio usuario, ejecuta el proyecto en tu máquina con los pasos de abajo.
 
-**Probar la aplicación sin credenciales:** en el login pulsa **"👀 Entrar como invitado (demo)"**. Entras con un usuario
-de solo consulta: puedes recorrer inventario, productos e historial; para modificar datos se necesita un administrador.
-
 **Probar la API en Swagger sin credenciales:** ejecuta `GET /api/Auth/demo-token`, copia el `token` y pégalo en
 **Authorize**. Es un token de Empleado: permite consultar productos, inventario y reportes, pero no crear, editar ni ajustar stock.
 
