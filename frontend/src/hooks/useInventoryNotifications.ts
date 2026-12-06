@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import * as signalR from '@microsoft/signalr';
 import axios from 'axios';
+import { API_CONFIG } from '../constants';
+import { getAccessToken } from '../services/session';
 
 interface Notification {
   id: string;
@@ -33,9 +35,9 @@ export function useInventoryNotifications(enabled: boolean = false): UseInventor
     if (!enabled) return;
     const loadExistingAlerts = async () => {
       try {
-        const token = localStorage.getItem('auth_token');
+        const token = getAccessToken();
         if (!token) return;
-        const resp = await axios.get('http://localhost:5000/api/notifications/low-stock', {
+        const resp = await axios.get(`${API_CONFIG.baseURL}/api/notifications/low-stock`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (resp.data?.success && resp.data?.data?.length > 0) {
@@ -64,11 +66,10 @@ export function useInventoryNotifications(enabled: boolean = false): UseInventor
         if (!connection) {
           // Crear conexión a SignalR
           connection = new signalR.HubConnectionBuilder()
-            .withUrl('http://localhost:5000/hubs/inventory-notifications', {
+            .withUrl(`${API_CONFIG.baseURL}/hubs/inventory-notifications`, {
               withCredentials: true,
               accessTokenFactory: () => {
-                // Obtener el token del localStorage
-                const token = localStorage.getItem('auth_token');
+                const token = getAccessToken();
                 return token || '';
               },
             })
@@ -119,16 +120,8 @@ export function useInventoryNotifications(enabled: boolean = false): UseInventor
           setIsConnected(true);
           setConnectionError(null);
 
-          // Registrarse en el hub con el rol correcto del usuario autenticado
-          let userRole = 'Employee';
-          try {
-            const storedUser = localStorage.getItem('auth_user');
-            if (storedUser) {
-              const parsed = JSON.parse(storedUser);
-              if (parsed.role) userRole = parsed.role;
-            }
-          } catch { /* fallback a Employee */ }
-          await connection.invoke('RegisterForNotifications', userRole);
+          // El servidor asigna el grupo según el rol del token
+          await connection.invoke('RegisterForNotifications');
         }
       } catch (error: any) {
         console.error('[SIGNALR] Error de conexión:', error?.message);

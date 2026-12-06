@@ -29,6 +29,27 @@
   font-size: 1rem;
 }
 
+.success-alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-md);
+  background-color: #dcfce7;
+  border: 1px solid #bbf7d0;
+  border-radius: var(--border-radius);
+  color: #166534;
+  padding: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+}
+
+.success-alert button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
 .error-alert {
   background-color: #fee2e2;
   border: 1px solid #fecaca;

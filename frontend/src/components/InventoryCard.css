@@ -146,6 +146,23 @@
   transform: translateY(0);
 }
 
+.btn-history {
+  flex: 1;
+  padding: var(--spacing-sm) var(--spacing-md);
+  background-color: white;
+  color: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.3s;
+}
+
+.btn-history:hover {
+  background-color: var(--gray-50);
+}
+
 @media (max-width: 640px) {
   .inventory-card {
     margin-bottom: var(--spacing-md);

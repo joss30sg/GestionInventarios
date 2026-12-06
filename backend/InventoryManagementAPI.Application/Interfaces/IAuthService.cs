@@ -18,4 +18,19 @@ public interface IAuthService
     /// Obtiene información del usuario por ID
     /// </summary>
     Task<UserResponse?> GetUserByIdAsync(int userId);
+
+    /// <summary>
+    /// Crea un token de refresco para el usuario y devuelve su valor (solo se guarda el hash)
+    /// </summary>
+    Task<string> IssueRefreshTokenAsync(int userId);
+
+    /// <summary>
+    /// Valida y rota un token de refresco: lo revoca y entrega uno nuevo junto con un token de acceso
+    /// </summary>
+    Task<RefreshResult> RefreshAsync(string refreshToken);
+
+    /// <summary>
+    /// Revoca un token de refresco (cierre de sesión)
+    /// </summary>
+    Task RevokeRefreshTokenAsync(string refreshToken);
 }

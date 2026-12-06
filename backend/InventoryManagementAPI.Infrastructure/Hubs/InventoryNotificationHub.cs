@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 
 namespace InventoryManagementAPI.Infrastructure.Hubs;
 
 /// <summary>
-/// Hub de SignalR para notificaciones en tiempo real de inventario
+/// Hub de SignalR para notificaciones en tiempo real de inventario.
+/// Requiere un JWT válido (el cliente lo envía en access_token al conectarse).
 /// </summary>
+[Authorize]
 public class InventoryNotificationHub : Hub
 {
     private readonly ILogger<InventoryNotificationHub> _logger;
@@ -32,18 +35,20 @@ public class InventoryNotificationHub : Hub
     }
 
     /// <summary>
-    /// Registra un cliente en su grupo de rol para recibir notificaciones filtradas
+    /// Registra un cliente en su grupo de rol para recibir notificaciones filtradas.
+    /// El rol se toma del token, no del parámetro: el cliente no puede elegir el grupo de administradores.
     /// </summary>
-    public async Task RegisterForNotifications(string userRole)
+    public async Task RegisterForNotifications(string? requestedRole = null)
     {
         var connectionId = Context.ConnectionId;
-        _logger.LogInformation("[SIGNALR] Usuario registrado - ConnectionId: {ConnectionId}, Rol: {Role}", connectionId, userRole);
+        var isAdmin = Context.User?.IsInRole("Admin") == true;
+        _logger.LogInformation("[SIGNALR] Usuario registrado - ConnectionId: {ConnectionId}, Admin: {IsAdmin}", connectionId, isAdmin);
 
-        if (userRole.Equals("Admin", StringComparison.OrdinalIgnoreCase))
+        if (isAdmin)
         {
             await Groups.AddToGroupAsync(connectionId, "Administrators");
         }
-        else if (userRole.Equals("Employee", StringComparison.OrdinalIgnoreCase))
+        else if (Context.User?.IsInRole("Employee") == true)
         {
             await Groups.AddToGroupAsync(connectionId, "Employees");
         }

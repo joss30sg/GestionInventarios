@@ -5,6 +5,7 @@ import { SearchFilter } from '../components/SearchFilter';
 import { useAuth } from '../context/AuthContext';
 import { productsApi } from '../services/api';
 import { Product } from '../types';
+import { matchesSearch } from '../utils/search';
 import './ProductsPage.css';
 
 interface ProductForm {
@@ -54,7 +55,7 @@ export function ProductsPage() {
   const filterProducts = (items: Product[], search: string, category: string) => {
     let filtered = items;
     if (search) {
-      filtered = filtered.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
+      filtered = filtered.filter(p => matchesSearch(p.name, search));
     }
     if (category) {
       filtered = filtered.filter(p => p.category === category);
@@ -172,6 +173,7 @@ export function ProductsPage() {
           onSearch={handleSearch}
           onFilter={handleFilter}
           categories={categories}
+          suggestions={products.map(p => p.name)}
         />
 
         {showForm && (

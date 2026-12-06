@@ -129,9 +129,10 @@ backend/InventoryManagementAPI.Api/appsettings.json
 ## 🎯 Funcionalidades Principales
 
 ### Autenticación
-- ✅ Inicio de sesión con JWT
-- ✅ Control de sesión basado en roles
-- ✅ Persistencia de sesión en localStorage
+- ✅ Token de acceso JWT de 15 minutos, guardado solo en memoria (no en localStorage)
+- ✅ Token de refresco en cookie `httpOnly` + `SameSite=Strict`, rotado en cada uso; si se reutiliza uno ya rotado, se cierran todas las sesiones
+- ✅ La sesión se recupera al recargar la página (`POST /api/auth/refresh`) y se cierra con `POST /api/auth/logout`
+- ✅ Control de acceso por roles en la API, en las rutas y en el hub de notificaciones
 
 ### Roles Disponibles
 
@@ -148,10 +149,17 @@ backend/InventoryManagementAPI.Api/appsettings.json
 - Recibir alertas de inventario
 
 ### Gestión de Inventarios
-- 📊 Dashboard de alertas de stock
-- 🔍 Búsqueda y filtrado de productos
+- 📊 Dashboard de alertas de stock, con estados en español (En stock, Stock bajo, Agotado)
+- 🔍 Búsqueda con autocompletado (sin distinguir mayúsculas ni tildes) y filtro por categoría
+- 🧮 Ajuste de stock con motivo obligatorio y control de concurrencia: si otro usuario cambió el stock, la API responde 409 con la cantidad actual en vez de sobrescribirla
+- 🧾 Historial de movimientos (kardex) por producto: compras, ventas y ajustes con saldo, motivo y usuario
+- 📄 Búsqueda y paginación en el servidor: `GET /api/products?search=lap&category=Electrónica&page=1&pageSize=10`
 - 📈 Reportes de inventario
 - ⚙️ Gestión de categorías y productos
+
+### Modelo de datos
+- El stock físico se guarda solo en `Products.Quantity` (única fuente de verdad); `Inventories` guarda reservas y niveles de reorden
+- Proveedores de base de datos: SQL Server (con migraciones), PostgreSQL o memoria, según `Database__Provider`
 
 ---
 
@@ -180,7 +188,7 @@ backend/InventoryManagementAPI.Api/appsettings.json
 
 ---
 
-## � Despliegue Local con Docker
+## 🐳 Despliegue Local con Docker
 
 ### Requisitos
 - **Docker Desktop** ([Descargar](https://www.docker.com/products/docker-desktop/))
@@ -225,7 +233,33 @@ docker-compose down -v
 
 ---
 
-## �🔧 Puertos y Direcciones
+## ☁️ Despliegue en Render
+
+El archivo [`render.yaml`](render.yaml) crea los dos servicios: el backend con Docker y el frontend como sitio estático.
+
+1. En Render, elige **New → Blueprint** y selecciona este repositorio.
+2. Completa las variables que pide (no se guardan en el repositorio):
+
+| Variable | Servicio | Valor |
+|---|---|---|
+| `Seed__AdminPassword` | inventarios-api | Contraseña del usuario `admin` |
+| `Seed__EmployeePassword` | inventarios-api | Contraseña del usuario `empleado` |
+`JwtSettings__SecretKey` la genera Render automáticamente. `Cors__AllowedOrigins` y `VITE_API_URL` ya vienen
+definidas en `render.yaml` con las URLs de la demo; si tus servicios tienen otro nombre, cámbialas ahí.
+
+**Notas**
+
+- Render no ofrece SQL Server, por eso la demo usa una base de datos en memoria (`Database__Provider=InMemory`):
+  los datos vuelven al estado inicial en cada reinicio. Para usar SQL Server (por ejemplo Azure SQL), quita
+  `Database__Provider` y define `ConnectionStrings__DefaultConnection`.
+- El backend escucha en el puerto que indica Render (`PORT`) y publica Swagger en la raíz (`/`).
+- El sitio estático reenvía `/api/*` y `/hubs/*` al backend, por eso `VITE_API_URL` es la URL del propio frontend:
+  el navegador ve un solo origen y la cookie de sesión es de primera parte. Si cambias la URL del backend,
+  actualiza las rutas de `render.yaml`.
+- La demo arranca con 20 productos, niveles de reorden e historial de movimientos de ejemplo.
+- En el plan gratuito el backend se suspende sin uso; la primera petición puede tardar unos 50 segundos.
+
+## 🔧 Puertos y Direcciones
 
 | Servicio | Puerto | URL |
 |----------|--------|-----|
@@ -302,19 +336,19 @@ npm run build
 
 ## 🔒 Seguridad
 
-> ⚠️ **IMPORTANTE PARA PRODUCCIÓN**
-> - Las credenciales demo son SOLO para desarrollo
-> - Cambiar `appsettings.json` (ConnectionString, JWT Secret)
-> - Configurar HTTPS/SSL
-> - Implementar base de datos segura
-> - Usar variables de entorno para secretos
+- Contraseñas iniciales, clave JWT y cadena de conexión se definen con variables de entorno o user-secrets; nunca en el repositorio
+- Token de acceso en memoria y token de refresco en cookie `httpOnly` (protege ante XSS) con `SameSite=Strict` (protege ante CSRF); en la base solo se guarda el hash del token de refresco
+- `GET /api/auth/demo-token` solo existe en desarrollo; en otros entornos responde 404
+- El hub de SignalR exige JWT y asigna el grupo según el rol del token, no según lo que envía el navegador
+- El registro público siempre crea usuarios con rol Empleado
+- Control de concurrencia optimista sobre el stock (409 Conflict)
 
 ---
 
 ## 📝 Logs
 
-Los logs se guardan en:
-- Backend: `backend/InventoryManagementAPI.Api/logs/`
+Los logs se escriben en consola; en desarrollo también en archivo:
+- Backend: `backend/InventoryManagementAPI.Api/logs/` (solo entorno Development)
 - Frontend: Consola del navegador (F12 → Console)
 
 ---

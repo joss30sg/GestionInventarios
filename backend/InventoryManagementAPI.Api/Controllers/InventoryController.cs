@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FluentValidation;
 using InventoryManagementAPI.Application.DTOs.Inventory;
+using InventoryManagementAPI.Application.Exceptions;
 using InventoryManagementAPI.Application.Interfaces;
 using System.Security.Claims;
 
@@ -278,6 +279,8 @@ public class InventoryController : ControllerBase
     /// </remarks>
     /// <response code="201">Ajuste registrado</response>
     /// <response code="400">Validación fallida</response>
+    /// <response code="404">Producto no encontrado</response>
+    /// <response code="409">El stock cambió desde que se consultó (se envía la cantidad actual)</response>
     [HttpPost("adjustments")]
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<InventoryAdjustmentResponse>> AdjustInventory([FromBody] CreateInventoryAdjustmentRequest request)
@@ -310,6 +313,15 @@ public class InventoryController : ControllerBase
                 message = "Ajuste registrado exitosamente",
                 data = adjustment
             });
+        }
+        catch (StockConflictException ex)
+        {
+            _logger.LogWarning("[AJUSTE] Conflicto de stock en producto {ProductId}: actual {Current}", request.ProductId, ex.CurrentQuantity);
+            return Conflict(new { success = false, message = ex.Message, currentQuantity = ex.CurrentQuantity });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return NotFound(new { success = false, message = ex.Message });
         }
         catch (Exception ex)
         {

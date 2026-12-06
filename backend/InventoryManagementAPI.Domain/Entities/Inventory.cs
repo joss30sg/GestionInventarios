@@ -1,8 +1,8 @@
 namespace InventoryManagementAPI.Domain.Entities;
 
 /// <summary>
-/// Controla el stock disponible de un producto
-/// Cada producto tiene un registro de inventario asociado
+/// Datos de inventario de un producto: reservas, pedidos en curso y niveles de reorden.
+/// La cantidad física se guarda solo en Product.Quantity (única fuente de verdad del stock).
 /// </summary>
 public class Inventory
 {
@@ -12,11 +12,14 @@ public class Inventory
     /// ID del producto asociado (1:1 relationship)
     /// </summary>
     public int ProductId { get; set; }
+
+    public Product? Product { get; set; }
     
     /// <summary>
-    /// Stock físicamente disponible en almacén
+    /// Stock físicamente disponible en almacén. Se lee de Product.Quantity:
+    /// requiere cargar el producto (Include) y no se guarda en la tabla de inventario.
     /// </summary>
-    public int QuantityOnHand { get; set; }
+    public int QuantityOnHand => Product?.Quantity ?? 0;
     
     /// <summary>
     /// Stock reservado por pedidos no completados

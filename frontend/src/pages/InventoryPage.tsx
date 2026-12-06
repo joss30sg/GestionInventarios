@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { Header } from '../components/Header';
 import { SearchFilter } from '../components/SearchFilter';
 import { InventoryCard } from '../components/InventoryCard';
+import { AdjustStockModal, AdjustStockTarget } from '../components/AdjustStockModal';
+import { MovementHistoryModal } from '../components/MovementHistoryModal';
+import { useAuth } from '../context/AuthContext';
+import { matchesSearch } from '../utils/search';
 import { inventoryApi } from '../services/api';
 import './InventoryPage.css';
 
@@ -26,6 +30,10 @@ export function InventoryPage() {
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
+  const [adjustTarget, setAdjustTarget] = useState<AdjustStockTarget | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<{ productId: number; productName: string } | null>(null);
+  const [successMessage, setSuccessMessage] = useState('');
+  const { isAdmin } = useAuth();
 
   useEffect(() => {
     loadInventories();
@@ -67,9 +75,7 @@ export function InventoryPage() {
     let filtered = items;
 
     if (search) {
-      filtered = filtered.filter((item) =>
-        item.productName.toLowerCase().includes(search.toLowerCase())
-      );
+      filtered = filtered.filter((item) => matchesSearch(item.productName, search));
     }
 
     if (category) {
@@ -89,6 +95,12 @@ export function InventoryPage() {
     filterInventories(inventories, searchTerm, category);
   };
 
+  const handleAdjustSaved = async (message: string) => {
+    setAdjustTarget(null);
+    setSuccessMessage(message);
+    await loadInventories();
+  };
+
   return (
     <div className="inventory-page">
       <Header />
@@ -99,11 +111,18 @@ export function InventoryPage() {
         </div>
 
         {error && <div className="error-alert">{error}</div>}
+        {successMessage && (
+          <div className="success-alert" role="status">
+            {successMessage}
+            <button type="button" aria-label="Cerrar mensaje" onClick={() => setSuccessMessage('')}>×</button>
+          </div>
+        )}
 
         <SearchFilter
           onSearch={handleSearch}
           onFilter={handleFilter}
           categories={categories}
+          suggestions={inventories.map((item) => item.productName)}
         />
 
         {loading ? (
@@ -128,6 +147,20 @@ export function InventoryPage() {
                 availableQuantity={inventory.availableQuantity}
                 reorderLevel={inventory.reorderLevel}
                 status={inventory.status}
+                onAdjust={
+                  isAdmin
+                    ? () => setAdjustTarget({
+                        productId: inventory.productId,
+                        productName: inventory.productName,
+                        quantityOnHand: inventory.quantityOnHand,
+                      })
+                    : undefined
+                }
+                onViewHistory={
+                  isAdmin
+                    ? () => setHistoryTarget({ productId: inventory.productId, productName: inventory.productName })
+                    : undefined
+                }
               />
             ))}
           </div>
@@ -139,6 +172,22 @@ export function InventoryPage() {
           </p>
         </div>
       </main>
+
+      {historyTarget && (
+        <MovementHistoryModal
+          productId={historyTarget.productId}
+          productName={historyTarget.productName}
+          onClose={() => setHistoryTarget(null)}
+        />
+      )}
+
+      {adjustTarget && (
+        <AdjustStockModal
+          target={adjustTarget}
+          onClose={() => setAdjustTarget(null)}
+          onSaved={handleAdjustSaved}
+        />
+      )}
     </div>
   );
 }

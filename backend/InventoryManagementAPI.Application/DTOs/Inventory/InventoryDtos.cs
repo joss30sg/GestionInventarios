@@ -101,6 +101,12 @@ public class CreateInventoryAdjustmentRequest
     /// Nueva cantidad de stock (resultado del conteo físico)
     /// </summary>
     public int NewQuantity { get; set; }
+
+    /// <summary>
+    /// Cantidad que el usuario veía al abrir el ajuste. Si se envía y el stock ya no coincide,
+    /// la API responde 409 para no sobrescribir un cambio hecho por otra persona.
+    /// </summary>
+    public int? ExpectedQuantity { get; set; }
     
     /// <summary>
     /// Motivo del ajuste
@@ -137,6 +143,9 @@ public class StockMovementResponse
     public int BalanceAfter { get; set; }
     public int? RelatedDocumentId { get; set; }
     public string Notes { get; set; } = string.Empty;
+
+    /// <summary>Motivo del ajuste (solo en movimientos de tipo Adjustment)</summary>
+    public string? AdjustmentReason { get; set; }
     
     // Auditoría
     public DateTime CreatedAt { get; set; }

@@ -33,7 +33,7 @@ public class AuthController : ControllerBase
     /// </summary>
     /// <param name="request">Datos de registro (username, email, password, role)</param>
     /// <returns>JWT Token y datos del usuario registrado</returns>
-    /// <response code="200">Registro exitoso. Retorna token JWT válido por 60 minutos.</response>
+    /// <response code="200">Registro exitoso. Retorna un token JWT de corta duración y deja el token de refresco en una cookie httpOnly.</response>
     /// <response code="400">Solicitud mal formada o usuario ya existe.</response>
     /// <response code="500">Error interno del servidor.</response>
     [HttpPost("register")]
@@ -67,6 +67,10 @@ public class AuthController : ControllerBase
 
             // Log de auditoría
             _logger.LogInformation($"[AUDIT] Registro exitoso: Usuario={request.Username} | Rol={request.Role ?? "Employee"} | Timestamp={DateTime.UtcNow:O}");
+            if (result.User != null)
+            {
+                SetRefreshCookie(await _authService.IssueRefreshTokenAsync(result.User.Id));
+            }
             return Ok(result);
         }
         catch (Exception ex)
@@ -86,7 +90,7 @@ public class AuthController : ControllerBase
     /// </summary>
     /// <param name="request">Credenciales (username, password)</param>
     /// <returns>JWT Token y datos del usuario autenticado</returns>
-    /// <response code="200">Autenticación exitosa. Retorna token JWT válido por 60 minutos.</response>
+    /// <response code="200">Autenticación exitosa. Retorna un token JWT de corta duración y deja el token de refresco en una cookie httpOnly.</response>
     /// <response code="400">Solicitud mal formada.</response>
     /// <response code="401">Credenciales inválidas o usuario inactivo.</response>
     /// <response code="500">Error interno del servidor.</response>
@@ -124,6 +128,10 @@ public class AuthController : ControllerBase
 
             // Log de auditoría para login exitoso
             _logger.LogInformation($"[AUDIT] Login exitoso: Usuario={request.Username} | Rol={result.User?.Role} | IP={HttpContext.Connection.RemoteIpAddress} | Timestamp={DateTime.UtcNow:O}");
+            if (result.User != null)
+            {
+                SetRefreshCookie(await _authService.IssueRefreshTokenAsync(result.User.Id));
+            }
             return Ok(result);
         }
         catch (Exception ex)
@@ -200,10 +208,78 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Genera un JWT Token de demostración para testing  
+    /// Renueva la sesión con el token de refresco de la cookie httpOnly
     /// </summary>
     /// <remarks>
-    /// Este endpoint está diseñado solo para testing en Swagger.
+    /// El navegador envía la cookie automáticamente. El token de refresco se rota en cada uso:
+    /// el anterior queda revocado y, si se reutiliza, se cierran todas las sesiones del usuario.
+    /// </remarks>
+    /// <response code="200">Sesión renovada: nuevo token de acceso y datos del usuario.</response>
+    /// <response code="401">No hay sesión o expiró.</response>
+    [HttpPost("refresh")]
+    public async Task<ActionResult<AuthResponse>> Refresh()
+    {
+        var refreshToken = Request.Cookies[RefreshCookieName];
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            return Unauthorized(new { success = false, message = "No hay una sesión activa" });
+        }
+
+        var result = await _authService.RefreshAsync(refreshToken);
+        if (!result.Response.Success || result.RefreshToken == null)
+        {
+            DeleteRefreshCookie();
+            return Unauthorized(new { success = false, message = result.Response.Message });
+        }
+
+        SetRefreshCookie(result.RefreshToken);
+        return Ok(result.Response);
+    }
+
+    /// <summary>
+    /// Cierra la sesión: revoca el token de refresco y borra la cookie
+    /// </summary>
+    /// <response code="200">Sesión cerrada.</response>
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        var refreshToken = Request.Cookies[RefreshCookieName];
+        if (!string.IsNullOrEmpty(refreshToken))
+        {
+            await _authService.RevokeRefreshTokenAsync(refreshToken);
+        }
+
+        DeleteRefreshCookie();
+        return Ok(new { success = true, message = "Sesión cerrada" });
+    }
+
+    private const string RefreshCookieName = "refresh_token";
+    private const string RefreshCookiePath = "/api/auth";
+
+    // httpOnly: el JavaScript de la página no puede leerla (protege ante XSS).
+    // SameSite=Strict: el navegador no la envía desde otros sitios (protege ante CSRF).
+    private CookieOptions RefreshCookieOptions(DateTimeOffset? expires) => new()
+    {
+        HttpOnly = true,
+        Secure = Request.IsHttps || !HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment(),
+        SameSite = SameSiteMode.Strict,
+        Path = RefreshCookiePath,
+        Expires = expires,
+        IsEssential = true
+    };
+
+    private void SetRefreshCookie(string token) =>
+        Response.Cookies.Append(RefreshCookieName, token, RefreshCookieOptions(DateTimeOffset.UtcNow.AddDays(7)));
+
+    private void DeleteRefreshCookie() =>
+        Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions(null));
+
+    /// <summary>
+    /// Genera un JWT Token de demostración para testing (solo en entorno Development)
+    /// </summary>
+    /// <remarks>
+    /// Este endpoint está diseñado solo para testing en Swagger y solo existe en desarrollo:
+    /// en cualquier otro entorno responde 404, porque entrega un token de Admin sin credenciales.
     /// Genera un token válido con ID de usuario demo para que puedas probar los endpoints protegidos.
     /// 
     /// Instrucciones:
@@ -216,9 +292,15 @@ public class AuthController : ControllerBase
     /// </remarks>
     /// <returns>JWT Token válido para testing</returns>
     /// <response code="200">Token de demostración generado exitosamente.</response>
+    /// <response code="404">Fuera del entorno de desarrollo.</response>
     [HttpGet("demo-token")]
-    public IActionResult GetDemoToken()
+    public IActionResult GetDemoToken([FromServices] IWebHostEnvironment environment)
     {
+        if (!environment.IsDevelopment())
+        {
+            return NotFound();
+        }
+
         try
         {
             // Generar token de demostración para usuario ID 1 con rol Admin

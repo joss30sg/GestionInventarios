@@ -9,7 +9,17 @@ interface InventoryCardProps {
   availableQuantity: number;
   reorderLevel: number;
   status: string;
+  /** Si se define, se muestra el botón "Ajustar stock" (solo administradores) */
+  onAdjust?: () => void;
+  /** Si se define, se muestra el botón "Historial" con los movimientos del producto */
+  onViewHistory?: () => void;
 }
+
+const STATUS_LABELS: Record<string, string> = {
+  OK: 'En stock',
+  LOW: 'Stock bajo',
+  OUT_OF_STOCK: 'Agotado',
+};
 
 export function InventoryCard({
   productName,
@@ -19,6 +29,8 @@ export function InventoryCard({
   availableQuantity,
   reorderLevel,
   status,
+  onAdjust,
+  onViewHistory,
 }: InventoryCardProps) {
   const getStatusColor = (st: string) => {
     switch (st.toUpperCase()) {
@@ -38,7 +50,7 @@ export function InventoryCard({
       <div className="card-header">
         <h3 className="product-name">{productName}</h3>
         <span className={`status-badge ${getStatusColor(status)}`}>
-          {status}
+          {STATUS_LABELS[status.toUpperCase()] ?? status}
         </span>
       </div>
 
@@ -79,9 +91,16 @@ export function InventoryCard({
         </div>
       </div>
 
-      <div className="card-footer">
-        <button className="btn-adjust">Ajustar stock</button>
-      </div>
+      {(onAdjust || onViewHistory) && (
+        <div className="card-footer">
+          {onViewHistory && (
+            <button type="button" className="btn-history" onClick={onViewHistory}>Historial</button>
+          )}
+          {onAdjust && (
+            <button type="button" className="btn-adjust" onClick={onAdjust}>Ajustar stock</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -194,3 +194,13 @@ public class ResetPasswordResponse
     [Display(Description = "Mensaje sobre el resultado del reset")]
     public string Message { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// Resultado de renovar la sesión: la respuesta para el cliente y el nuevo token de refresco
+/// (que el controlador guarda en una cookie httpOnly, nunca en el cuerpo de la respuesta)
+/// </summary>
+public class RefreshResult
+{
+    public AuthResponse Response { get; set; } = new();
+    public string? RefreshToken { get; set; }
+}

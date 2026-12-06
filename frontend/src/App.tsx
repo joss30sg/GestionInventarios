@@ -1,7 +1,5 @@
-import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import { initializeApi, setAuthToken } from './services/api';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { InventoryPage } from './pages/InventoryPage';
@@ -23,18 +21,23 @@ function ProtectedRoute({
   return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
+function SessionLoading() {
+  return (
+    <div className="session-loading" role="status">
+      <div className="spinner"></div>
+      <p>Cargando sesión...</p>
+    </div>
+  );
+}
+
 function App() {
-  const { isAuthenticated, token, isAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, initializing } = useAuth();
   const { notifications, dismissNotification } = useInventoryNotifications(isAuthenticated && isAdmin);
 
-  useEffect(() => {
-    if (token) {
-      initializeApi(token);
-      setAuthToken(token);
-    } else {
-      initializeApi();
-    }
-  }, [token]);
+  // Mientras se recupera la sesión desde la cookie no se redirige al login
+  if (initializing) {
+    return <SessionLoading />;
+  }
 
   return (
     <BrowserRouter>

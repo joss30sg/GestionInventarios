@@ -31,6 +31,26 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddDatabaseServices(this IServiceCollection services, IConfiguration configuration)
     {
+        // Database__Provider elige la base: SqlServer (por defecto), PostgreSQL o InMemory.
+        // InMemory permite desplegar una demo sin base de datos; los datos se pierden al reiniciar.
+        var provider = configuration["Database:Provider"] ?? "SqlServer";
+        if (string.Equals(provider, "InMemory", StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Warning("[DB] Usando base de datos en memoria: los datos se pierden al reiniciar");
+            services.AddDbContext<ApplicationDbContext>(options => options.UseInMemoryDatabase("InventoryManagementDB"));
+            return services;
+        }
+
+        if (string.Equals(provider, "PostgreSQL", StringComparison.OrdinalIgnoreCase))
+        {
+            var postgresConnection = configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("ConnectionStrings__DefaultConnection es obligatorio con PostgreSQL");
+            Log.Information("[DB] Usando PostgreSQL");
+            services.AddDbContext<ApplicationDbContext>(options =>
+                options.UseNpgsql(postgresConnection, npgsql => npgsql.EnableRetryOnFailure(3)));
+            return services;
+        }
+
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionString 'DefaultConnection' no configurada en appsettings.json");
 
@@ -80,6 +100,20 @@ public static class ServiceCollectionExtensions
                     ValidAudience = audience,
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.Zero
+                };
+
+                // Los WebSockets del navegador no permiten cabeceras: SignalR envía el token en la query string
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                        {
+                            context.Token = accessToken;
+                        }
+                        return Task.CompletedTask;
+                    }
                 };
             });
 

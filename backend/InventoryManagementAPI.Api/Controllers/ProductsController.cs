@@ -29,11 +29,25 @@ public class ProductsController : ControllerBase
     }
 
     /// <summary>
-    /// Obtiene todos los productos activos
+    /// Obtiene los productos activos
     /// </summary>
+    /// <remarks>
+    /// Sin parámetros devuelve la lista completa. Con <c>page</c> busca y pagina en la base de datos:
+    /// <c>GET /api/products?search=lap&amp;category=Electrónica&amp;page=1&amp;pageSize=10</c>
+    /// </remarks>
     [HttpGet]
-    public async Task<ActionResult<List<ProductResponse>>> GetAll()
+    public async Task<ActionResult<List<ProductResponse>>> GetAll(
+        [FromQuery] string? search = null,
+        [FromQuery] string? category = null,
+        [FromQuery] int? page = null,
+        [FromQuery] int pageSize = 10)
     {
+        if (page.HasValue)
+        {
+            var result = await _productService.SearchProductsAsync(search, category, page.Value, pageSize);
+            return Ok(new { success = true, data = result });
+        }
+
         var products = await _productService.GetAllProductsAsync();
         return Ok(new { success = true, data = products });
     }

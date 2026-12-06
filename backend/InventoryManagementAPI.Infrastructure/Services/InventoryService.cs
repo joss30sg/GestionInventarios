@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using InventoryManagementAPI.Application.DTOs.Inventory;
+using InventoryManagementAPI.Application.Exceptions;
 using InventoryManagementAPI.Application.Interfaces;
 using InventoryManagementAPI.Domain.Entities;
 using InventoryManagementAPI.Infrastructure.Data;
@@ -167,6 +168,10 @@ public class InventoryService : IInventoryService
             .AsNoTracking()
             .ToDictionaryAsync(p => p.Id, p => p.Name);
 
+        // CreatedBy guarda el ID del usuario: se muestra su nombre
+        var userNames = await _context.Users.AsNoTracking()
+            .ToDictionaryAsync(u => u.Id.ToString(), u => u.Username);
+
         return new PaginatedStockMovementResponse
         {
             Data = movements.Select(m => new StockMovementResponse
@@ -180,8 +185,9 @@ public class InventoryService : IInventoryService
                 BalanceAfter = m.BalanceAfter,
                 RelatedDocumentId = m.RelatedDocumentId,
                 Notes = m.Notes,
+                AdjustmentReason = m.AdjustmentReason,
                 CreatedAt = m.CreatedAt,
-                CreatedBy = m.CreatedBy
+                CreatedBy = userNames.GetValueOrDefault(m.CreatedBy, m.CreatedBy)
             }).ToList(),
             Pagination = new PaginationInfo
             {
@@ -228,6 +234,7 @@ public class InventoryService : IInventoryService
             product.Quantity += quantity;
 
         product.UpdatedAt = DateTime.UtcNow;
+        await TouchInventoryAsync(product.Id, isPhysicalCount: false);
 
         var movement = new StockMovement
         {
@@ -271,10 +278,14 @@ public class InventoryService : IInventoryService
             throw new InvalidOperationException($"Producto {request.ProductId} no encontrado");
 
         var previousQuantity = product.Quantity;
+        if (request.ExpectedQuantity.HasValue && request.ExpectedQuantity.Value != previousQuantity)
+            throw new StockConflictException(previousQuantity);
+
         var adjustmentQuantity = request.NewQuantity - previousQuantity;
 
         product.Quantity = request.NewQuantity;
         product.UpdatedAt = DateTime.UtcNow;
+        await TouchInventoryAsync(product.Id, isPhysicalCount: true);
 
         var movement = new StockMovement
         {
@@ -290,7 +301,17 @@ public class InventoryService : IInventoryService
         };
 
         _context.StockMovements.Add(movement);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Otra petición cambió el stock entre la lectura y el guardado
+            var current = await _context.Products.AsNoTracking()
+                .Where(p => p.Id == request.ProductId).Select(p => p.Quantity).FirstAsync();
+            throw new StockConflictException(current);
+        }
 
         _logger.LogInformation("[AJUSTE] Producto={ProductId}, Anterior={Prev}, Nuevo={New}, Ajuste={Adj}",
             request.ProductId, previousQuantity, request.NewQuantity, adjustmentQuantity);
@@ -326,7 +347,6 @@ public class InventoryService : IInventoryService
             inventory = new Inventory
             {
                 ProductId = request.ProductId,
-                QuantityOnHand = product.Quantity,
                 QuantityReserved = 0,
                 QuantityOnOrder = 0,
                 ReorderLevel = request.ReorderLevel,
@@ -355,7 +375,6 @@ public class InventoryService : IInventoryService
         _context.Inventories.Add(new Inventory
         {
             ProductId = productId,
-            QuantityOnHand = product.Quantity,
             QuantityReserved = 0,
             QuantityOnOrder = 0,
             ReorderLevel = 10,
@@ -368,7 +387,7 @@ public class InventoryService : IInventoryService
 
     public async Task<bool> ReserveStockAsync(int productId, int quantity)
     {
-        var inventory = await _context.Inventories.FirstOrDefaultAsync(i => i.ProductId == productId);
+        var inventory = await _context.Inventories.Include(i => i.Product).FirstOrDefaultAsync(i => i.ProductId == productId);
         if (inventory == null || inventory.GetAvailableQuantity() < quantity) return false;
 
         inventory.QuantityReserved += quantity;
@@ -390,6 +409,7 @@ public class InventoryService : IInventoryService
     {
         var inventory = await _context.Inventories
             .AsNoTracking()
+            .Include(i => i.Product)
             .FirstOrDefaultAsync(i => i.ProductId == productId);
 
         if (inventory != null)
@@ -402,10 +422,24 @@ public class InventoryService : IInventoryService
         return product != null && product.Quantity >= quantity;
     }
 
+    // Registra en el inventario la fecha del último movimiento (y del último conteo físico, si aplica)
+    private async Task TouchInventoryAsync(int productId, bool isPhysicalCount)
+    {
+        var inventory = await _context.Inventories.FirstOrDefaultAsync(i => i.ProductId == productId);
+        if (inventory == null)
+            return;
+
+        var now = DateTime.UtcNow;
+        inventory.LastMovementAt = now;
+        if (isPhysicalCount)
+            inventory.LastCountedAt = now;
+    }
+
     private static InventoryResponse MapToResponse(Inventory inv, Product product)
     {
-        var status = inv.QuantityOnHand <= 0 ? "OUT_OF_STOCK"
-            : inv.QuantityOnHand <= inv.ReorderLevel ? "LOW"
+        var onHand = product.Quantity;
+        var status = onHand <= 0 ? "OUT_OF_STOCK"
+            : onHand <= inv.ReorderLevel ? "LOW"
             : "OK";
 
         return new InventoryResponse
@@ -414,10 +448,10 @@ public class InventoryService : IInventoryService
             ProductId = inv.ProductId,
             ProductName = product.Name,
             Category = product.Category,
-            QuantityOnHand = inv.QuantityOnHand,
+            QuantityOnHand = onHand,
             QuantityReserved = inv.QuantityReserved,
             QuantityOnOrder = inv.QuantityOnOrder,
-            AvailableQuantity = inv.GetAvailableQuantity(),
+            AvailableQuantity = onHand - inv.QuantityReserved,
             ReorderLevel = inv.ReorderLevel,
             ReorderQuantity = inv.ReorderQuantity,
             Status = status,

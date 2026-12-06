@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using InventoryManagementAPI.Infrastructure.Mapping;
 using InventoryManagementAPI.Application.DTOs.Auth;
 using InventoryManagementAPI.Application.Interfaces;
@@ -223,4 +225,100 @@ public class AuthService : IAuthService
                 Message = "Error al restablecer la contraseña"
             };
         }
-    }}
+    }
+
+    private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
+
+    public async Task<string> IssueRefreshTokenAsync(int userId)
+    {
+        var token = GenerateRefreshTokenValue();
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            UserId = userId,
+            TokenHash = HashToken(token),
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.Add(RefreshTokenLifetime)
+        });
+        await _context.SaveChangesAsync();
+        return token;
+    }
+
+    public async Task<RefreshResult> RefreshAsync(string refreshToken)
+    {
+        var invalid = new RefreshResult
+        {
+            Response = new AuthResponse { Success = false, Message = "Sesión expirada. Inicia sesión de nuevo." }
+        };
+        if (string.IsNullOrWhiteSpace(refreshToken))
+            return invalid;
+
+        var now = DateTime.UtcNow;
+        var hash = HashToken(refreshToken);
+        var stored = await _context.RefreshTokens
+            .Include(r => r.User)
+            .FirstOrDefaultAsync(r => r.TokenHash == hash);
+
+        if (stored == null || stored.User == null || !stored.User.IsActive)
+            return invalid;
+
+        if (stored.RevokedAt != null)
+        {
+            // Un token ya rotado se volvió a usar: posible robo. Se cierran todas las sesiones del usuario.
+            var active = await _context.RefreshTokens
+                .Where(r => r.UserId == stored.UserId && r.RevokedAt == null)
+                .ToListAsync();
+            active.ForEach(r => r.RevokedAt = now);
+            await _context.SaveChangesAsync();
+            _logger.LogWarning("[SECURITY] Reutilización de token de refresco del usuario {UserId}; sesiones revocadas", stored.UserId);
+            return invalid;
+        }
+
+        if (!stored.IsActive(now))
+            return invalid;
+
+        var newToken = GenerateRefreshTokenValue();
+        stored.RevokedAt = now;
+        stored.ReplacedByTokenHash = HashToken(newToken);
+        _context.RefreshTokens.Add(new RefreshToken
+        {
+            UserId = stored.UserId,
+            TokenHash = stored.ReplacedByTokenHash,
+            CreatedAt = now,
+            ExpiresAt = now.Add(RefreshTokenLifetime)
+        });
+        await _context.SaveChangesAsync();
+
+        var user = stored.User;
+        return new RefreshResult
+        {
+            RefreshToken = newToken,
+            Response = new AuthResponse
+            {
+                Success = true,
+                Message = "Sesión renovada",
+                Token = _tokenService.GenerateToken(user.Id, user.Username, user.Role.ToString()),
+                User = user.ToResponse()
+            }
+        };
+    }
+
+    public async Task RevokeRefreshTokenAsync(string refreshToken)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+            return;
+
+        var hash = HashToken(refreshToken);
+        var stored = await _context.RefreshTokens.FirstOrDefaultAsync(r => r.TokenHash == hash);
+        if (stored != null && stored.RevokedAt == null)
+        {
+            stored.RevokedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+        }
+    }
+
+    private static string GenerateRefreshTokenValue() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static string HashToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+}

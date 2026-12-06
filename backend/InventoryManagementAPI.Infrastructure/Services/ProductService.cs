@@ -35,6 +35,41 @@ public class ProductService : IProductService
         return products.ToResponse();
     }
 
+    public async Task<PagedProductsResponse> SearchProductsAsync(string? search, string? category, int page, int pageSize)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _context.Products.AsNoTracking().Where(p => p.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(p => p.Name.ToLower().Contains(term));
+        }
+
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            query = query.Where(p => p.Category == category);
+        }
+
+        var totalItems = await query.CountAsync();
+        var products = await query
+            .OrderBy(p => p.Name)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return new PagedProductsResponse
+        {
+            Items = products.ToResponse(),
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = totalItems,
+            TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize)
+        };
+    }
+
     public async Task<ProductResponse?> GetProductByIdAsync(int id)
     {
         var product = await _context.Products

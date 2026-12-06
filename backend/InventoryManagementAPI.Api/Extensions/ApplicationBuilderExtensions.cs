@@ -11,7 +11,7 @@ public static class ApplicationBuilderExtensions
     public static void UseApplicationPipeline(this WebApplication app)
     {
         // Habilitar Swagger en desarrollo con configuración profesional
-        if (app.Environment.IsDevelopment())
+        if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
         {
             app.UseSwagger(options =>
             {
@@ -75,7 +75,16 @@ public static class ApplicationBuilderExtensions
         try
         {
             Log.Information("[MIGRACIONES] Aplicando migraciones de base de datos...");
-            await dbContext.Database.MigrateAsync();
+            // Las migraciones del repositorio son de SQL Server; PostgreSQL y la base en memoria
+            // crean el esquema directamente desde el modelo
+            if (dbContext.Database.IsSqlServer())
+            {
+                await dbContext.Database.MigrateAsync();
+            }
+            else
+            {
+                await dbContext.Database.EnsureCreatedAsync();
+            }
             Log.Information("[OK] Migraciones completadas");
 
             await DatabaseSeeder.SeedAsync(

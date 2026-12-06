@@ -30,3 +30,15 @@ public class UpdateProductRequest
     public int Quantity { get; set; }
     public string Category { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// Página de productos para búsqueda y paginación en el servidor
+/// </summary>
+public class PagedProductsResponse
+{
+    public List<ProductResponse> Items { get; set; } = new();
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public int TotalItems { get; set; }
+    public int TotalPages { get; set; }
+}

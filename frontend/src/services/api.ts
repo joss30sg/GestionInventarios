@@ -1,36 +1,45 @@
-import axios, { AxiosInstance } from 'axios';
-import { API_CONFIG, AUTH_STORAGE_KEYS } from '../constants';
+import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import { API_CONFIG } from '../constants';
+import { getAccessToken, refreshSession } from './session';
 
 const API_BASE_URL = `${API_CONFIG.baseURL}/api`;
 
 let apiInstance: AxiosInstance;
 
-const createApiInstance = (token?: string) => {
+type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
+
+const createApiInstance = () => {
   apiInstance = axios.create({
     baseURL: API_BASE_URL,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
+    headers: { 'Content-Type': 'application/json' },
+    withCredentials: true,
   });
+
   apiInstance.interceptors.request.use((config) => {
-    const storedToken = localStorage.getItem(AUTH_STORAGE_KEYS.TOKEN);
-    if (storedToken) {
-      config.headers['Authorization'] = `Bearer ${storedToken}`;
+    const token = getAccessToken();
+    if (token) {
+      config.headers['Authorization'] = `Bearer ${token}`;
     }
     return config;
   });
+
+  // Si el token de acceso venció, se renueva una vez con la cookie de refresco y se repite la petición
+  apiInstance.interceptors.response.use(
+    response => response,
+    async (error: AxiosError) => {
+      const config = error.config as RetriableConfig | undefined;
+      if (error.response?.status === 401 && config && !config._retried) {
+        config._retried = true;
+        const session = await refreshSession();
+        if (session) {
+          return apiInstance(config);
+        }
+      }
+      return Promise.reject(error);
+    }
+  );
+
   return apiInstance;
-};
-
-export const initializeApi = (token?: string) => {
-  return createApiInstance(token);
-};
-
-export const setAuthToken = (token: string) => {
-  if (apiInstance) {
-    apiInstance.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  }
 };
 
 export const getApi = () => {
@@ -40,6 +49,13 @@ export const getApi = () => {
   return apiInstance;
 };
 
+export interface MovementQuery {
+  productId?: number;
+  movementType?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export const inventoryApi = {
   getAll: () => getApi().get('/v1/inventory'),
   getInventory: (productId: number) =>
@@ -47,21 +63,10 @@ export const inventoryApi = {
   getAvailable: (productId: number) =>
     getApi().get(`/v1/inventory/products/${productId}/available`),
   getAlerts: () => getApi().get('/v1/inventory/alerts'),
-  getMovements: (params?: any) =>
+  getMovements: (params?: MovementQuery) =>
     getApi().get('/v1/inventory/movements', { params }),
-  adjustInventory: (data: any) =>
+  adjustInventory: (data: { productId: number; newQuantity: number; expectedQuantity?: number; reason: string; notes?: string }) =>
     getApi().post('/v1/inventory/adjustments', data),
-};
-
-export const authApi = {
-  login: (username: string, password: string) =>
-    axios.post(`${API_CONFIG.baseURL}/api/auth/login`, { username, password }, {
-      httpsAgent: { rejectUnauthorized: false },
-    }),
-  register: (username: string, email: string, password: string, role: string = 'Employee') =>
-    axios.post(`${API_CONFIG.baseURL}/api/auth/register`, { username, email, password, role }, {
-      httpsAgent: { rejectUnauthorized: false },
-    }),
 };
 
 export const productsApi = {

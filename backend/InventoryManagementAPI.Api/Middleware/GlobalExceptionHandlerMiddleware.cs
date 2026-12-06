@@ -96,6 +96,10 @@ public class GlobalExceptionHandlerMiddleware
             // Acceso denegado
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Acceso denegado", "UNAUTHORIZED_ACCESS"),
             
+            // Otra petición modificó el mismo registro antes de guardar
+            Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException
+                => (StatusCodes.Status409Conflict, "El registro fue modificado por otro usuario. Recarga los datos e inténtalo de nuevo.", "CONCURRENCY_CONFLICT"),
+
             // Recurso no encontrado (genérico)
             KeyNotFoundException => (StatusCodes.Status404NotFound, "Recurso no encontrado", "NOT_FOUND"),
             
