@@ -18,6 +18,8 @@ interface AuthContextType {
   /** true mientras se intenta recuperar la sesión al cargar la página */
   initializing: boolean;
   login: (username: string, password: string) => Promise<void>;
+  /** Entra sin contraseña con el token de demostración (rol de solo consulta en la demo pública) */
+  loginAsGuest: () => Promise<void>;
   register: (username: string, email: string, password: string, role?: UserRole) => Promise<void>;
   logout: () => Promise<void>;
   isAuthenticated: boolean;
@@ -93,6 +95,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     startSession(data, { username });
   };
 
+  const loginAsGuest = async () => {
+    const response = await fetch(`${API_CONFIG.baseURL}/api/auth/demo-token`);
+    if (!response.ok) {
+      throw new Error('El acceso de invitado no está disponible en este entorno');
+    }
+    const data = await response.json();
+    startSession(data, { username: 'invitado', role: data.role || 'Employee' });
+  };
+
   const register = async (username: string, email: string, password: string, role: UserRole = 'Employee') => {
     const data = await postAuth('register', { username, email, password, role }, 'Registro fallido');
     startSession(data, { username, email, role });
@@ -118,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         initializing,
         login,
+        loginAsGuest,
         register,
         logout,
         isAuthenticated: !!token,
