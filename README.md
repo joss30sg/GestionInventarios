@@ -278,7 +278,7 @@ definidas en `render.yaml` con las URLs de la demo; si tus servicios tienen otro
 |----------|--------|-----|
 | Backend (.NET) | 5000 | http://localhost:5000 |
 | Frontend (Vite) | 3000 | http://localhost:3000 |
-| Swagger API Docs | 5000/swagger | http://localhost:5000/swagger/index.html |
+| Swagger API Docs | 5000 (raíz) | http://localhost:5000 |
 
 ---
 
