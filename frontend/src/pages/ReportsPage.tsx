@@ -29,7 +29,7 @@ interface ReportSummary {
 
 // La API envía la fecha en UTC sin zona horaria: se marca como UTC para mostrarla en la hora local
 const parseUtc = (value: string): Date =>
-  new Date(/[zZ]|[+-]dd:dd$/.test(value) ? value : `${value}Z`);
+  new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
 
 const formatFechaEspanol = (date: Date): string => {
   const unidades = ['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve','treinta','treinta y uno'];
