@@ -225,7 +225,7 @@ export function ProductsPage() {
             <table className="products-table">
               <thead>
                 <tr>
-                  <th>ID</th>
+                  <th>N°</th>
                   <th>Nombre</th>
                   <th>Descripción</th>
                   <th>Precio (S/.)</th>
@@ -235,9 +235,9 @@ export function ProductsPage() {
                 </tr>
               </thead>
               <tbody>
-                {paginatedProducts.map(p => (
+                {paginatedProducts.map((p, index) => (
                   <tr key={p.id} className={p.quantity === 0 ? 'row-out-of-stock' : p.quantity < 5 ? 'row-low-stock' : ''}>
-                    <td>{p.id}</td>
+                    <td>{(currentPage - 1) * itemsPerPage + index + 1}</td>
                     <td className="td-name">{p.name}</td>
                     <td className="td-desc">{p.description}</td>
                     <td className="td-price">S/. {p.price.toFixed(2)}</td>

@@ -27,6 +27,21 @@ interface ReportSummary {
   generatedBy: string;
 }
 
+// La API envía la fecha en UTC sin zona horaria: se marca como UTC para mostrarla en la hora local
+const parseUtc = (value: string): Date =>
+  new Date(/[zZ]|[+-]dd:dd$/.test(value) ? value : `${value}Z`);
+
+const formatFechaEspanol = (date: Date): string => {
+  const unidades = ['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve','treinta','treinta y uno'];
+  const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const horas = date.getHours();
+  const minutos = date.getMinutes().toString().padStart(2, '0');
+  const periodo = horas >= 12 ? 'pm' : 'am';
+  const hora12 = horas % 12 || 12;
+  const diaLetras = unidades[date.getDate()];
+  return `Generado el ${diaLetras} de ${meses[date.getMonth()]} del ${date.getFullYear()} a las ${hora12}:${minutos}${periodo}`;
+};
+
 export const ReportsPage: React.FC = () => {
   const { token, user } = useAuth();
   const navigate = useNavigate();
@@ -274,7 +289,7 @@ export const ReportsPage: React.FC = () => {
       {summary && (
         <div className="report-info">
           <p>
-            <strong>Generado:</strong> {new Date(summary.generatedDate).toLocaleString()}
+            {formatFechaEspanol(parseUtc(summary.generatedDate))}
           </p>
           <p>
             <strong>Generado por:</strong> {summary.generatedBy}

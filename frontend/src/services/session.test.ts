@@ -10,7 +10,9 @@ describe('sesión en memoria', () => {
     setAccessToken(null);
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('renueva la sesión con la cookie y guarda el token solo en memoria', async () => {
     fetchMock.mockResolvedValue({

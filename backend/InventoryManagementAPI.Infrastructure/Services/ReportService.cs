@@ -112,7 +112,17 @@ namespace InventoryManagementAPI.Infrastructure.Services
                         .SetFont(titleFont).SetFontSize(20)
                         .SetTextAlignment(TextAlignment.CENTER).SetMarginBottom(10));
 
-                    document.Add(new Paragraph($"Generado: {summary.GeneratedDate:dd/MM/yyyy HH:mm:ss} | Por: {summary.GeneratedBy}")
+                    // Nombres en español sin depender de la cultura del sistema: la imagen Alpine de la demo
+                    // trabaja en modo de globalización invariante y no tiene datos de idiomas
+                    string[] meses = { "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre" };
+                    var hora = summary.GeneratedDate;
+                    var periodo = hora.Hour >= 12 ? "pm" : "am";
+                    var hora12 = hora.Hour % 12 == 0 ? 12 : hora.Hour % 12;
+                    string[] unidades = { "", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve", "treinta", "treinta y uno" };
+                    var diaLetras = unidades[hora.Day];
+                    var fechaFormateada = $"generado el {diaLetras} de {meses[hora.Month - 1]} del {hora.Year} a las {hora12}:{hora.Minute:D2}{periodo}";
+
+                    document.Add(new Paragraph(fechaFormateada.ToUpper().Substring(0, 1) + fechaFormateada.Substring(1) + $" | Por: {summary.GeneratedBy}")
                         .SetFont(normalFont).SetFontSize(10)
                         .SetTextAlignment(TextAlignment.CENTER).SetMarginBottom(20)
                         .SetFontColor(ColorConstants.GRAY));
