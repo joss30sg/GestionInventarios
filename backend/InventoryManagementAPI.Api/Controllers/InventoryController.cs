@@ -246,6 +246,12 @@ public class InventoryController : ControllerBase
                 data = movement
             });
         }
+        catch (InvalidOperationException ex)
+        {
+            // Errores de negocio: producto inexistente, tipo no válido o stock insuficiente
+            _logger.LogWarning("Movimiento rechazado: {Message}", ex.Message);
+            return BadRequest(new { success = false, message = ex.Message });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error al registrar movimiento");

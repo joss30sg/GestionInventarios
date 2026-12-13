@@ -227,6 +227,11 @@ public class InventoryService : IInventoryService
         if (!Enum.TryParse<MovementType>(request.MovementType, true, out var movementType))
             throw new InvalidOperationException($"Tipo de movimiento '{request.MovementType}' no válido");
 
+        // Una salida no puede dejar el stock en negativo
+        if ((movementType == MovementType.Sale || movementType == MovementType.Damage) && quantity > product.Quantity)
+            throw new InvalidOperationException(
+                $"Stock insuficiente para '{product.Name}': disponible {product.Quantity}, solicitado {quantity}");
+
         // Adjust quantity based on movement type
         if (movementType == MovementType.Sale || movementType == MovementType.Damage)
             product.Quantity -= quantity;
